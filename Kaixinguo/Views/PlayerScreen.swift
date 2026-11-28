@@ -1092,9 +1092,17 @@ private struct PlayerControllerView: UIViewControllerRepresentable {
     /// the video goes on under the controls at the bottom, where the
     /// system's Live Text button on a paused frame with words in it would
     /// sit on the progress bar or the episodes button: so there is none.
+    /// Each is set only as it changes: set again as the screen redraws,
+    /// even to what it was, the controller now and then lost the next tap
+    /// or swipe on the video.
     func updateUIViewController(_ vc: AVPlayerViewController, context: Context) {
-        vc.videoGravity = fill ? .resizeAspectFill : .resizeAspect
-        vc.allowsVideoFrameAnalysis = !fill
+        let gravity: AVLayerVideoGravity = fill ? .resizeAspectFill : .resizeAspect
+        if vc.videoGravity != gravity {
+            vc.videoGravity = gravity
+        }
+        if vc.allowsVideoFrameAnalysis == fill {
+            vc.allowsVideoFrameAnalysis = !fill
+        }
     }
 }
 
