@@ -117,13 +117,19 @@ private struct VideoArea: View {
     var episodes: (() -> Void)?
     var search: () -> Void
     @Environment(AppModel.self) private var model
+    @State private var across = false // whether the video's place is wider than tall
     private let hud = PlayerHost.shared.hud
 
     var body: some View {
+        // Filling cuts off only a little of a video the same way round as
+        // its place; of one the other way round, a wide episode on iPhone
+        // upright, it would leave a sliver: that one stays whole.
+        let fill = layout == .fill && model.player.wide == across
         ZStack {
-            PlayerControllerView(player: model.player, layout: layout)
+            PlayerControllerView(player: model.player, fill: fill)
                 .offset(y: hud.offset)
                 .ignoresSafeArea(edges: landscape ? .all : layout == .fill ? .vertical : .top)
+                .onGeometryChange(for: Bool.self) { $0.size.width > $0.size.height } action: { across = $0 }
             if model.player.external {
                 CastMark()
             } else {
@@ -507,7 +513,9 @@ private struct MoreMenu: View {
 /// menu: the whole of it, black at the edges where its shape and the
 /// screen's differ; or the place filled, the video's own edges cut off
 /// instead. Filling, it also goes on under the home indicator, and on
-/// iPhone upright under the episodes button, which then sits over it.
+/// iPhone upright under the episodes button, which then sits over it. A
+/// video the other way round from its place stays whole even so: filled,
+/// it would show a sliver of itself.
 private enum VideoLayout: String, CaseIterable {
     case fit, fill
 
@@ -1072,16 +1080,21 @@ private struct PlayerSearch: View {
 /// what the lock screen shows.
 private struct PlayerControllerView: UIViewControllerRepresentable {
     let player: Player
-    let layout: VideoLayout
+    /// Whether the video fills its place, its edges cut off, or shows whole.
+    let fill: Bool
 
     func makeUIViewController(context: Context) -> AVPlayerViewController {
         PlayerHost.shared.controller(for: player)
     }
 
-    /// Fits the video to the layout picked: on the one controller there is,
-    /// so the pick holds from one episode to the next.
+    /// Fits the video as the layout picked has it: on the one controller
+    /// there is, so the pick holds from one episode to the next. Filling,
+    /// the video goes on under the controls at the bottom, where the
+    /// system's Live Text button on a paused frame with words in it would
+    /// sit on the progress bar or the episodes button: so there is none.
     func updateUIViewController(_ vc: AVPlayerViewController, context: Context) {
-        vc.videoGravity = layout == .fill ? .resizeAspectFill : .resizeAspect
+        vc.videoGravity = fill ? .resizeAspectFill : .resizeAspect
+        vc.allowsVideoFrameAnalysis = !fill
     }
 }
 
