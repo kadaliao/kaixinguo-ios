@@ -173,6 +173,138 @@ func numbersSeasons(input: [Season], want: String) {
     catalog.update { $0.search = { _, _ in throw OpenhongguoError(code: .anonymousLimited, message: "") } }
     let page = try await AppModel.search(catalog, "无", cursor: "")
     #expect(page.cards.isEmpty)
+    #expect(!page.more)
+    #expect(catalog.calls == ["search:无:剧集", "search:无:"])
+}
+
+/// A series the 剧集 tab never lists, as some motion comics are, is
+/// found in 综合, and the next page reads 综合 too.
+@MainActor @Test func searchFindsWhatSeasonsTabMisses() async throws {
+    let catalog = FakeCatalog()
+    let cursors = Mutex<[String]>([])
+    catalog.update {
+        $0.search = { _, o in
+            cursors.withLock { $0.append(o.cursor ?? "") }
+            if o.tab == "剧集" { throw OpenhongguoError(code: .anonymousLimited, message: "") }
+            if o.cursor == "6" {
+                return Page(items: [SeriesSummary(id: "2", title: "灵葫仙缘：凡夫问道")])
+            }
+            return Page(items: [SeriesSummary(id: "1", title: "皓首问道之百岁登仙路")], cursor: "6", hasMore: true)
+        }
+    }
+    let page = try await AppModel.search(catalog, "皓首问道之百岁登仙路", cursor: "")
+    #expect(page.cards.map(\.id) == ["1"])
+    #expect(page.more)
+    #expect(page.cursor == "综合:6")
+    let next = try await AppModel.search(catalog, "皓首问道之百岁登仙路", cursor: page.cursor)
+    #expect(next.cards.map(\.id) == ["2"])
+    #expect(!next.more)
+    #expect(catalog.calls == ["search:皓首问道之百岁登仙路:剧集", "search:皓首问道之百岁登仙路:",
+                              "search:皓首问道之百岁登仙路:"])
+    #expect(cursors.withLock { $0 } == ["", "", "6"])
+}
+
+/// A search that 剧集 found goes on in 剧集, and ends where its pages do.
+@MainActor @Test func searchGoesOnInSeasonsTab() async throws {
+    let catalog = FakeCatalog()
+    catalog.update {
+        $0.search = { _, o in
+            #expect(o.tab == "剧集")
+            if o.cursor == "20" { throw OpenhongguoError(code: .anonymousLimited, message: "") }
+            return Page(items: [SeriesSummary(id: "1", title: "急诊摸鱼王")], cursor: "20", hasMore: true)
+        }
+    }
+    let page = try await AppModel.search(catalog, "急诊摸鱼王", cursor: "")
+    #expect(page.cursor == "20")
+    #expect(page.more)
+    let next = try await AppModel.search(catalog, "急诊摸鱼王", cursor: page.cursor)
+    #expect(next.cards.isEmpty)
+    #expect(!next.more)
+    #expect(catalog.calls == ["search:急诊摸鱼王:剧集", "search:急诊摸鱼王:剧集"])
+}
+
+/// Searching again for what found nothing asks the server again, since it
+/// may only have been out of sorts; what found series is kept.
+@MainActor @Test func searchAgainAfterNothing() async {
+    let catalog = FakeCatalog()
+    let found = Mutex(false)
+    catalog.update {
+        $0.search = { _, _ in
+            guard found.withLock({ $0 }) else { throw OpenhongguoError(code: .anonymousLimited, message: "") }
+            return Page(items: [SeriesSummary(id: "1", title: "急诊摸鱼王", coverUrl: "https://c/1.heic")])
+        }
+    }
+    let (model, _) = testModel(catalog)
+    model.searchAgain("急诊摸鱼王") // nothing kept yet: nothing to do
+    #expect(catalog.calls.isEmpty)
+    let f = model.searchFeed("急诊摸鱼王")
+    f.loadMore()
+    await until { !f.loading }
+    #expect(f.cards.isEmpty)
+    #expect(!f.wantsMore)
+    #expect(f.error == nil)
+
+    found.withLock { $0 = true }
+    model.searchAgain(" 急诊摸鱼王 ")
+    await until { !f.cards.isEmpty }
+    #expect(f.cards.map(\.id) == ["1"])
+    #expect(catalog.calls.count == 3) // 剧集 and 综合, then 剧集
+
+    model.searchAgain("急诊摸鱼王")
+    await until { !f.loading }
+    #expect(catalog.calls.count == 3)
+}
+
+/// Searching again after a search failed and gave up retrying asks the
+/// server again, now; while a retry is on its way, it waits for that.
+@MainActor @Test func searchAgainAfterFailure() async {
+    let catalog = FakeCatalog()
+    let down = Mutex(true)
+    catalog.update {
+        $0.search = { _, _ in
+            if down.withLock({ $0 }) { throw URLError(.timedOut) }
+            return Page(items: [SeriesSummary(id: "1", title: "急诊摸鱼王", coverUrl: "https://c/1.heic")])
+        }
+    }
+    let (model, _) = testModel(catalog)
+    let f = model.searchFeed("急诊摸鱼王")
+    f.loadMore()
+    await until { f.retrying }
+    let calls = catalog.calls.count
+    model.searchAgain("急诊摸鱼王") // a retry is on its way by itself
+    #expect(!f.loading)
+    #expect(catalog.calls.count == calls)
+
+    // As if the retries had given up: the one on its way, after two
+    // seconds, is the last.
+    f.tries = 4
+    for _ in 0..<80 where f.retrying || f.loading || f.error == nil {
+        try? await Task.sleep(for: .milliseconds(50))
+    }
+    #expect(!f.retrying)
+    #expect(f.error != nil)
+    #expect(catalog.calls.count == calls + 2) // 剧集 and 综合
+
+    down.withLock { $0 = false }
+    model.searchAgain("急诊摸鱼王")
+    await until { !f.cards.isEmpty }
+    #expect(f.cards.map(\.id) == ["1"])
+    #expect(f.error == nil)
+}
+
+/// Searches the title of each recommended series through the real SDK,
+/// when KX_ONLINE is set, and finds the series on the first page.
+@MainActor @Test(.enabled(if: ProcessInfo.processInfo.environment["KX_ONLINE"] != nil))
+func searchFindsRecommendedOnline() async throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("kxg-online-\(UUID().uuidString)")
+    let client = try OpenhongguoClient.create(profile: dir.appendingPathComponent("anonymous.json"),
+                                              options: ClientOptions(retryAttempts: 3, deviceResets: 3))
+    let home = try await client.discover(DiscoverOptions())
+    #expect(!home.items.isEmpty)
+    for s in home.items.prefix(20) {
+        let page = try await AppModel.search(client, s.title, cursor: "")
+        #expect(page.cards.contains { $0.id == s.id }, "\(s.title) (\(s.id)): \(page.cards.map(\.title))")
+    }
 }
 
 /// Suggestions show their text, not the series ID a suggestion that leads

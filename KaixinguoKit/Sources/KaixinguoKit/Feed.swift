@@ -117,6 +117,17 @@ public final class Feed {
         }
     }
 
+    /// Fetches the first page again when the feed came to nothing: it
+    /// found nothing, or it failed and gave up retrying.
+    public func again() {
+        guard fetch != nil, started, !loading, !retrying, cards.isEmpty else { return }
+        cursor = ""
+        more = true
+        error = nil
+        tries = 0
+        loadMore()
+    }
+
     /// Fetches again after an error, now.
     public func retry() {
         tries = 0

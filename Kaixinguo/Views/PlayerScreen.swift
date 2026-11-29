@@ -1068,6 +1068,7 @@ private struct PlayerSearch: View {
         guard !q.isEmpty else { return }
         text = q
         query = q
+        model.searchAgain(q)
         suggestions = []
         focused = false
     }

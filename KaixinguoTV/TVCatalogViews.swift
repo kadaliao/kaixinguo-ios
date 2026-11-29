@@ -103,6 +103,7 @@ struct TVSearchView: View {
             try? await Task.sleep(for: .milliseconds(600))
             guard !Task.isCancelled else { return }
             router.search(text)
+            model.searchAgain(text)
             let s = await model.suggestions(text)
             if !Task.isCancelled {
                 suggestions = s.filter { $0 != text }

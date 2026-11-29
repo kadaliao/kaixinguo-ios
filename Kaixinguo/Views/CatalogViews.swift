@@ -119,6 +119,7 @@ struct SearchView: View {
 
     private func submit(_ s: String) {
         router.search(s)
+        model.searchAgain(s)
         suggestions = []
     }
 }

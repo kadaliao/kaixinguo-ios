@@ -242,23 +242,45 @@ public final class AppModel {
         }
     }
 
+    /// Searches for query again, as the viewer submits it once more, when
+    /// what was kept for it found nothing or failed: the server may only
+    /// have been out of sorts the first time.
+    public func searchAgain(_ query: String) {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        feeds["search:\(q)"]?.again()
+    }
+
+    /// Begins the cursors of a search that reads the 综合 tab, so its next
+    /// page reads that tab too.
+    static let mixedCursor = "综合:"
+
     static func search(_ catalog: any Catalog, _ q: String, cursor: String) async throws -> FeedPage {
-        let limited: (Error) -> Bool = { isCode($0, .anonymousLimited, .endOfList) }
-        // The 剧集 tab lists each season of a series; 综合 shows its first
-        // season alone, among clips.
-        var r: Page<SeriesSummary>
-        do {
-            r = try await catalog.search(q, options: SearchOptions(cursor: cursor, pageSize: 20, tab: "剧集"))
-        } catch where !limited(error) {
+        func read(_ tab: String?, _ cursor: String) async throws -> Page<SeriesSummary> {
             do {
-                r = try await catalog.search(q, options: SearchOptions(cursor: cursor, pageSize: 20))
-            } catch where limited(error) {
-                return FeedPage() // nothing found
+                return try await catalog.search(q, options: SearchOptions(cursor: cursor, pageSize: 20, tab: tab))
+            } catch where isCode(error, .anonymousLimited, .endOfList) {
+                return Page() // nothing found
             }
-        } catch {
-            return FeedPage()
         }
-        var out = FeedPage(cursor: r.cursor, more: r.hasMore && !r.items.isEmpty)
+        // The 剧集 tab lists each season of a series; 综合 shows its first
+        // season alone, among clips. Some series, motion comics among
+        // them, the 剧集 tab never lists, though 综合 finds them by their
+        // title: a search 剧集 finds nothing for, or fails, reads 综合.
+        var r: Page<SeriesSummary>
+        var mixed = cursor.hasPrefix(mixedCursor)
+        if mixed {
+            r = try await read(nil, String(cursor.dropFirst(mixedCursor.count)))
+        } else if !cursor.isEmpty {
+            r = try await read("剧集", cursor)
+        } else {
+            r = (try? await read("剧集", "")) ?? Page()
+            if r.items.isEmpty {
+                r = try await read(nil, "")
+                mixed = true
+            }
+        }
+        let next = mixed && !r.cursor.isEmpty ? mixedCursor + r.cursor : r.cursor
+        var out = FeedPage(cursor: next, more: r.hasMore && !r.items.isEmpty)
         out.cards = r.items.map(Card.init)
         // Search results come without covers: read them from the details.
         let missing = r.items.filter { $0.coverUrl.isEmpty }.map(\.id)
