@@ -15,6 +15,9 @@ final class FakeCatalog: Catalog {
         var batch: [String: Series] = [:]
         var suggestions: [Suggestion] = []
         var danmaku: [String: DanmakuPage] = [:] // by episode and cursor, as "e1:c1"
+        var playback: @Sendable (String) throws -> PlaybackResult = { _ in
+            throw OpenhongguoError(code: .anonymousLimited, message: "limited")
+        }
         var calls: [String] = []
     }
 
@@ -74,7 +77,8 @@ final class FakeCatalog: Catalog {
 
     func resolvePlayback(_ episodeId: String) async throws -> PlaybackResult {
         note("resolve:\(episodeId)")
-        throw OpenhongguoError(code: .anonymousLimited, message: "limited")
+        let f = state.withLock { $0.playback }
+        return try f(episodeId)
     }
 }
 
