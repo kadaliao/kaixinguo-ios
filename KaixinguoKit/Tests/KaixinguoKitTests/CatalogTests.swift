@@ -1,5 +1,5 @@
 import Foundation
-import Openhongguo
+@testable import Openhongguo
 import Synchronization
 import Testing
 
@@ -76,6 +76,84 @@ func numbersSeasons(input: [Season], want: String) {
     ]
     #expect(upright.map(lines) == [720, 1080])
     #expect(pickStream(upright, near: 720)?.url == "d")
+}
+
+/// A stream in bytevc2, which the system can't decode, is never picked nor
+/// offered as a definition, however good; one whose codec isn't said is.
+@Test func picksDecodableStream() {
+    let streams = [
+        Openhongguo.Stream(definition: "1080p", codec: "bytevc2", bitrate: 2400, url: "a"),
+        Openhongguo.Stream(definition: "720p", codec: "bytevc1", bitrate: 900, url: "b"),
+        Openhongguo.Stream(definition: "540p", codec: "h264", bitrate: 700, url: "c"),
+        Openhongguo.Stream(definition: "360p", bitrate: 500, url: "d"),
+    ]
+    #expect(pickStream(streams)?.url == "b")
+    #expect(pickStream(streams, near: 1080)?.url == "b")
+    #expect(playable(streams).map(\.url) == ["b", "c", "d"])
+    #expect(pickStream([streams[0]]) == nil)
+}
+
+/// An episode that comes in bytevc2 alone says so, rather than playing its
+/// sound under a black screen; trying again asks the server again, which may
+/// answer in another codec.
+@MainActor @Test func undecodableEpisodeFails() async {
+    let catalog = FakeCatalog()
+    let codec = Mutex("bytevc2")
+    catalog.update {
+        $0.series["1"] = Series(id: "1", title: "剧", episodeCount: 1, platform: .outer)
+        $0.episodes["1"] = episodes("1", 1)
+        $0.playback = { id in
+            let c = codec.withLock { $0 }
+            return PlaybackResult(playback: Playback(episodeId: id, streams: [
+                Openhongguo.Stream(definition: "720p", codec: c, url: "https://fixture.test/none.mp4"),
+            ]), contentKey: nil, contentKeyError: nil)
+        }
+    }
+    let (model, _) = testModel(catalog)
+    let p = model.player
+    p.play("1", 1)
+    await until { p.state != .resolving }
+    #expect(p.state == .failed("服务器这次只给了系统放不了的视频格式，请重试"))
+    #expect(p.av.currentItem == nil)
+
+    codec.withLock { $0 = "bytevc1" }
+    p.retry()
+    await until { p.av.currentItem != nil }
+    #expect(p.av.currentItem != nil)
+    #expect(catalog.calls.filter { $0 == "resolve:1e1" }.count == 2)
+    p.leave()
+}
+
+/// A next episode that fails to resolve ahead of its time is asked for once,
+/// not at every tick of the one playing, and again as it plays.
+@MainActor @Test func failedPrefetchWaitsForPlay() async {
+    let catalog = FakeCatalog()
+    catalog.update {
+        $0.series["1"] = Series(id: "1", title: "剧", episodeCount: 2, platform: .outer)
+        $0.episodes["1"] = episodes("1", 2)
+        $0.playback = { id in
+            PlaybackResult(playback: Playback(episodeId: id, streams: [
+                Openhongguo.Stream(definition: "720p", codec: id == "1e2" ? "bytevc2" : "bytevc1",
+                                   url: "https://fixture.test/none.mp4"),
+            ]), contentKey: nil, contentKeyError: nil)
+        }
+    }
+    let (model, _) = testModel(catalog)
+    let p = model.player
+    let asked = { catalog.calls.filter { $0 == "resolve:1e2" }.count }
+    p.play("1", 1)
+    await until { p.av.currentItem != nil }
+    for _ in 0..<5 {
+        p.preloadNext()
+        await until { p.futures["1e2"]?.outcome != nil }
+    }
+    #expect(asked() == 1)
+    #expect(p.preloaded == nil)
+
+    p.play("1", 2)
+    await until { p.state != .resolving }
+    #expect(asked() == 2)
+    p.leave()
 }
 
 /// A search page with nothing new ends the feed, rather than the grid

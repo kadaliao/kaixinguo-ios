@@ -214,6 +214,7 @@ public final class Player {
         f.task = Task {
             do {
                 let r = try await catalog.resolvePlayback(id)
+                try checkDecodable(r.playback.streams)
                 f.outcome = .success(r)
                 return r
             } catch {
@@ -645,6 +646,9 @@ public final class Player {
         if let p = preloaded, p.episodeID == ep.id {
             return
         }
+        if case .failure? = futures[ep.id]?.outcome {
+            return // asked for again as it plays, not at every tick until then
+        }
         let f = resolve(ep), gen = gen
         if f.outcome == nil {
             return // still on its way: the next tick tries again
@@ -740,9 +744,32 @@ func pickStream(_ streams: [Openhongguo.Stream], near q: Int? = nil) -> Openhong
     return ok.filter { lines($0) <= q }.max(by: order) ?? ok.min { lines($0) < lines($1) }
 }
 
-/// The streams with somewhere to fetch them from.
+/// The streams with somewhere to fetch them from, in a codec the system
+/// decodes.
 func playable(_ streams: [Openhongguo.Stream]) -> [Openhongguo.Stream] {
-    streams.filter { !$0.url.trimmingCharacters(in: .whitespaces).isEmpty }
+    streams.filter { hasURL($0) && decodable($0) }
+}
+
+private func hasURL(_ s: Openhongguo.Stream) -> Bool {
+    !s.url.trimmingCharacters(in: .whitespaces).isEmpty
+}
+
+/// Whether the system decodes the stream's codec. bytevc2, ByteDance's
+/// H.266, only its own apps decode: AVPlayer plays the sound of such a file
+/// alone, under the system's mark for audio.
+func decodable(_ s: Openhongguo.Stream) -> Bool {
+    s.codec.lowercased() != "bytevc2"
+}
+
+/// Throws when streams came back but the system decodes none of them. The
+/// failure isn't kept, since asking again may reach an endpoint that answers
+/// in another codec: the episode resolves again as it plays, or as the
+/// viewer tries again.
+func checkDecodable(_ streams: [Openhongguo.Stream]) throws {
+    let found = streams.filter(hasURL)
+    if !found.isEmpty, !found.contains(where: decodable) {
+        throw AppError("服务器这次只给了系统放不了的视频格式，请重试")
+    }
 }
 
 /// A stream's definition, as lines: 720 for "720p", a picture 720 wide
