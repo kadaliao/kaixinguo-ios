@@ -4,6 +4,8 @@
 
 ## [未发布]
 
+## [0.10.2] - 2026-12-22
+
 ### 修复
 
 - 部分剧集放到某一集只有声音、画面是黑的，中间一个带声波的「Q」标志：服务器有时只给系统解不了的视频格式（bytevc2）。现在会换一种方式取能放的格式（少数集最高只有 720P），实在取不到时提示重试，不再黑着屏放声音
@@ -135,7 +137,8 @@
 - AirPlay 只能屏幕镜像
 - 第一次启动要注册匿名设备，网络慢时列表可能要等十几秒才出来；之后启动会先显示缓存
 
-[未发布]: https://github.com/kadaliao/kaixinguo-ios/compare/v0.10.1...HEAD
+[未发布]: https://github.com/kadaliao/kaixinguo-ios/compare/v0.10.2...HEAD
+[0.10.2]: https://github.com/kadaliao/kaixinguo-ios/compare/v0.10.1...v0.10.2
 [0.10.1]: https://github.com/kadaliao/kaixinguo-ios/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/kadaliao/kaixinguo-ios/compare/v0.9.2...v0.10.0
 [0.9.2]: https://github.com/kadaliao/kaixinguo-ios/compare/v0.9.1...v0.9.2
