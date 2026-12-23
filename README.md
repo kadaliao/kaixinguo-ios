@@ -9,6 +9,11 @@
   红果短剧的极简 iPhone / iPad / Apple TV 客户端
 </p>
 
+> [!IMPORTANT]
+> **播不了，提示「这一集暂时无法匿名播放」？** 这是匿名设备取不到播放地址。请先更新到最新版再试；如果多部剧还是播不了，可以自己部署一个签名服务，再到开心果的设置里填上它的地址和 token。
+>
+> 部署方法：**[部署签名服务](https://github.com/kadaliao/kaixinguo/blob/main/docs/signer.md)**
+
 ![iPhone 上的推荐、剧集详情和播放](docs/screenshots/iphone.webp)
 
 开心果 iOS 是 [开心果](https://github.com/kadaliao/kaixinguo)（macOS）的 iPhone、iPad 和 Apple TV 版：没有广告、没有弹窗，打开就是剧。界面用 SwiftUI 写成，播放用系统播放器，支持画中画和锁屏控制。
