@@ -1,13 +1,13 @@
 {
-  "originHash" : "8f273214461d55be788fb9ff4509674ff7ece4ae8907a4921e4ba79c10d54117",
+  "originHash" : "065e584b87c775117b5b8c21988e1ca55aab674152de51f307d5343c6514ca55",
   "pins" : [
     {
       "identity" : "openhongguo",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/kadaliao/openhongguo.git",
       "state" : {
-        "revision" : "c01d979c14202702f81e232cadc65fce71a64586",
-        "version" : "0.4.1-kx.5"
+        "revision" : "f2331700a95c34e42d37729403f656bd16ba97a6",
+        "version" : "0.4.2-kx.1"
       }
     }
   ],
