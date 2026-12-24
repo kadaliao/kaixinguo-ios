@@ -11,16 +11,15 @@ let package = Package(
         .library(name: "KaixinguoKit", targets: ["KaixinguoKit"]),
     ],
     dependencies: [
-        // Our fork: 0.4.1-kx.5 is upstream v0.4.1 with tvOS added to its
-        // xcframework (for the Apple TV app) and upstream's unmerged #16,
-        // which reads playback from video_tab when the playback endpoints
-        // come back empty for anonymous devices (since 2026-11-24), #25,
-        // which keeps x-medusa on the legacy playback request (the service
-        // answers it empty without the header since 2026-11-25), and our own
-        // change that has video_tab answer in HEVC rather than bytevc2,
-        // which the system can't decode. Move back to
-        // beilunyang/openhongguo once upstream ships all four.
-        .package(url: "https://github.com/kadaliao/openhongguo.git", exact: "0.4.1-kx.5"),
+        // Our fork: 0.4.2-kx.1 is upstream v0.4.2 (which zeros the built-in
+        // signing's device risk flags and keeps x-medusa on playback
+        // requests) with tvOS added to its xcframework (for the Apple TV
+        // app), upstream's unmerged #16, which reads playback from video_tab
+        // when the playback endpoints come back empty for anonymous devices
+        // (since 2026-11-24), and our own change that has video_tab answer
+        // in HEVC rather than bytevc2, which the system can't decode. Move
+        // back to beilunyang/openhongguo once upstream ships all three.
+        .package(url: "https://github.com/kadaliao/openhongguo.git", exact: "0.4.2-kx.1"),
     ],
     targets: [
         .target(name: "CENC"),
