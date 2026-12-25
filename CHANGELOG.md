@@ -4,9 +4,11 @@
 
 ## [未发布]
 
+## [0.10.3] - 2026-12-25
+
 ### 变化
 
-- 同步上游 openhongguo 0.4.2，更新内置签名（设备风险标志改回正常设备，签名机型与请求一致），继续保留备用播放通道和避开 bytevc2 的改动
+- 更新匿名播放用的内置签名（同步 openhongguo 0.4.2），让请求更接近正常设备。如果多部剧仍提示「这一集暂时无法匿名播放」，可以自己[部署签名服务](https://github.com/kadaliao/kaixinguo/blob/main/docs/signer.md)，再到设置里填上
 
 ## [0.10.2] - 2026-12-22
 
@@ -141,7 +143,8 @@
 - AirPlay 只能屏幕镜像
 - 第一次启动要注册匿名设备，网络慢时列表可能要等十几秒才出来；之后启动会先显示缓存
 
-[未发布]: https://github.com/kadaliao/kaixinguo-ios/compare/v0.10.2...HEAD
+[未发布]: https://github.com/kadaliao/kaixinguo-ios/compare/v0.10.3...HEAD
+[0.10.3]: https://github.com/kadaliao/kaixinguo-ios/compare/v0.10.2...v0.10.3
 [0.10.2]: https://github.com/kadaliao/kaixinguo-ios/compare/v0.10.1...v0.10.2
 [0.10.1]: https://github.com/kadaliao/kaixinguo-ios/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/kadaliao/kaixinguo-ios/compare/v0.9.2...v0.10.0
