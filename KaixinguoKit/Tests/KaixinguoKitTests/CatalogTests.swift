@@ -385,6 +385,17 @@ func searchFindsRecommendedOnline() async throws {
     }
 }
 
+/// Loads the hot-search boards through the real SDK, when KX_ONLINE is set:
+/// the banners the page carries must not keep them from showing.
+@MainActor @Test(.enabled(if: ProcessInfo.processInfo.environment["KX_ONLINE"] != nil))
+func hotSearchLoadsOnline() async throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("kxg-online-\(UUID().uuidString)")
+    let client = try OpenhongguoClient.create(profile: dir.appendingPathComponent("anonymous.json"),
+                                              options: ClientOptions(retryAttempts: 3, deviceResets: 3))
+    let hot = try await client.hotSearch()
+    #expect(hot.boards.contains { !$0.items.isEmpty }, "\(hot.boards.map(\.name))")
+}
+
 /// Suggestions show their text, not the series ID a suggestion that leads
 /// straight to a series carries as its keyword.
 @MainActor @Test func suggestionsAreText() async {
