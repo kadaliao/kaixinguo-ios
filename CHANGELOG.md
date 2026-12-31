@@ -4,6 +4,8 @@
 
 ## [未发布]
 
+## [0.10.4] - 2026-12-31
+
 ### 修复
 
 - 「搜索」页没输入关键词时，热搜榜显示「加载失败」：红果在热搜里加了一张活动横幅，格式和榜单不一样，整页因此读不出来。现在跳过读不懂的卡片，榜单照常显示
@@ -147,7 +149,8 @@
 - AirPlay 只能屏幕镜像
 - 第一次启动要注册匿名设备，网络慢时列表可能要等十几秒才出来；之后启动会先显示缓存
 
-[未发布]: https://github.com/kadaliao/kaixinguo-ios/compare/v0.10.3...HEAD
+[未发布]: https://github.com/kadaliao/kaixinguo-ios/compare/v0.10.4...HEAD
+[0.10.4]: https://github.com/kadaliao/kaixinguo-ios/compare/v0.10.3...v0.10.4
 [0.10.3]: https://github.com/kadaliao/kaixinguo-ios/compare/v0.10.2...v0.10.3
 [0.10.2]: https://github.com/kadaliao/kaixinguo-ios/compare/v0.10.1...v0.10.2
 [0.10.1]: https://github.com/kadaliao/kaixinguo-ios/compare/v0.10.0...v0.10.1
